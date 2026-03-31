@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <title>BAP AI Asistanı - Boğaziçi Üniversitesi</title>
+    <style>
+        :root { --boun-navy: #003366; --boun-blue: #005da4; --bg-gray: #f4f7f6; }
+        
+        body { font-family: 'Segoe UI', sans-serif; background: #e0e0e0; margin: 0; }
+
+        /* ... Mevcut Stillerin Aynısı ... */
+        .welcome-box { position: fixed; bottom: 30px; right: 105px; width: 260px; background: white; padding: 15px; border-radius: 12px; box-shadow: 0 5px 20px rgba(0,0,0,0.15); z-index: 1001; font-size: 13px; display: block; }
+        .welcome-box::after { content: ''; position: absolute; right: -10px; top: 50%; transform: translateY(-50%); border-width: 10px 0 10px 10px; border-style: solid; border-color: transparent transparent transparent white; }
+        .welcome-header { font-weight: bold; margin-bottom: 8px; display: flex; align-items: center; gap: 5px; }
+        .info-icon { background: var(--boun-navy); color: white; border-radius: 50%; width: 16px; height: 16px; display: inline-flex; justify-content: center; align-items: center; font-size: 10px; }
+        .welcome-box p { margin: 0 0 12px 0; color: #444; line-height: 1.4; }
+        .btn-open { background: white; border: 1px solid #ccc; padding: 6px 15px; border-radius: 6px; cursor: pointer; font-weight: bold; transition: 0.2s; }
+        .btn-open:hover { background: #f0f0f0; }
+
+        .chat-trigger { position: fixed; bottom: 20px; right: 20px; width: 70px; height: 70px; background: var(--boun-navy); border-radius: 50%; cursor: pointer; box-shadow: 0 4px 15px rgba(0,0,0,0.3); display: flex; justify-content: center; align-items: center; z-index: 1000; overflow: hidden; transition: transform 0.3s; }
+        .chat-trigger:hover { transform: scale(1.1); }
+        .chat-trigger img { width: 100%; height: 100%; object-fit: cover; }
+
+        .chat-card { position: fixed; bottom: 100px; right: 20px; width: 380px; height: 500px; background: white; border-radius: 15px; box-shadow: 0 10px 25px rgba(0,0,0,0.2); display: none; flex-direction: column; z-index: 999; overflow: hidden; }
+        .header { background: var(--boun-navy); color: white; padding: 15px; font-weight: bold; display: flex; justify-content: space-between; align-items: center; }
+        .close-btn { cursor: pointer; font-size: 20px; }
+
+        #chat-box { flex: 1; padding: 15px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; font-size: 14px; background: #f9f9f9; }
+        .bot-msg { background: #eef2f7; padding: 10px; border-radius: 12px 12px 12px 0; align-self: flex-start; max-width: 85%; line-height: 1.4; }
+        .user-msg { background: var(--boun-navy); color: white; padding: 10px; border-radius: 12px 12px 0 12px; align-self: flex-end; max-width: 85%; }
+        
+        .input-area { padding: 12px; border-top: 1px solid #eee; display: flex; gap: 8px; background: white; }
+        input { flex: 1; padding: 10px; border: 1px solid #ddd; border-radius: 5px; outline: none; }
+        button#send { background: var(--boun-navy); color: white; border: none; padding: 8px 15px; border-radius: 5px; cursor: pointer; }
+
+        /* YENİ: Yükleniyor Mesajı Stili */
+        .loading-msg { 
+            font-style: italic; 
+            color: #777; 
+            font-size: 12px; 
+            margin-left: 5px; 
+            display: none; /* Başlangıçta gizli */
+            align-self: flex-start;
+        }
+        
+        /* YENİ: Buton Devre Dışı Modu */
+        button:disabled { background: #ccc !important; cursor: not-allowed; }
+    </style>
+</head>
+<body>
+
+<div class="welcome-box" id="welcomeBox">
+    <div class="welcome-header">BAP Asistanı <span class="info-icon">?</span></div>
+    <p>BAP projeleri hakkında bir sorunuz mu var? Asistan'a sorarak anında cevap alabilirsiniz.</p>
+    <button class="btn-open" onclick="openChat()">Asistanı Aç</button>
+</div>
+
+<div class="chat-trigger" onclick="toggleChat()">
+    <img src="{{ url_for('static', filename='mascot.png') }}" alt="BAP Asistanı">
+</div>
+
+<div class="chat-card" id="chatCard">
+    <div class="header">
+        <span>BAP AI Asistanı</span>
+        <span class="close-btn" onclick="toggleChat()">×</span>
+    </div>
+    <div id="chat-box">
+        <div class="bot-msg">Merhaba! Ben BAP asistanıyım. Size nasıl yardımcı olabilirim?</div>
+        <div id="loadingIndicator" class="loading-msg">🔍 Cevabı araştırıyorum, lütfen bekleyin...</div>
+    </div>
+    <div class="input-area">
+        <input type="text" id="userInput" placeholder="Sorunuzu buraya yazın..." onkeypress="if(event.key === 'Enter') sendMessage()">
+        <button id="send" onclick="sendMessage()">Gönder</button>
+    </div>
+</div>
+
+<script>
+    function toggleChat() {
+        const chatCard = document.getElementById('chatCard');
+        const welcomeBox = document.getElementById('welcomeBox');
+        
+        if (chatCard.style.display === 'none' || chatCard.style.display === '') {
+            chatCard.style.display = 'flex';
+            welcomeBox.style.display = 'none';
+        } else {
+            chatCard.style.display = 'none';
+            welcomeBox.style.display = 'block';
+        }
+    }
+
+    function openChat() {
+        toggleChat();
+    }
+
+    async function sendMessage() {
+        const input = document.getElementById('userInput');
+        const sendBtn = document.getElementById('send');
+        const loadingInd = document.getElementById('loadingIndicator');
+        const message = input.value;
+        
+        if (!message.trim()) return;
+
+        // 1. Kullanıcı mesajını ekle ve girişi temizle
+        appendMsg(message, 'user-msg');
+        input.value = '';
+
+        // 2. Yükleniyor durumunu başlat (Yazıyı göster, butonu kapat)
+        loadingInd.style.display = 'block';
+        sendBtn.disabled = true;
+        
+        // Ekranı en aşağı kaydır (loading yazısı görünsün diye)
+        const box = document.getElementById('chat-box');
+        box.scrollTop = box.scrollHeight;
+
+        try {
+            const response = await fetch('/ask', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({message: message})
+            });
+            const data = await response.json();
+            
+            // 3. Yanıt geldiğinde yükleniyor yazısını gizle
+            loadingInd.style.display = 'none';
+            sendBtn.disabled = false;
+            
+            appendMsg(data.reply, 'bot-msg');
+        } catch (e) {
+            // Hata durumunda yükleniyor yazısını kaldır ve butonu aç
+            loadingInd.style.display = 'none';
+            sendBtn.disabled = false;
+            appendMsg("Küçük bir bağlantı sorunu oldu, lütfen tekrar dener misiniz?", 'bot-msg');
+        }
+    }
+
+    function appendMsg(text, className) {
+        const box = document.getElementById('chat-box');
+        const loadingInd = document.getElementById('loadingIndicator');
+        const div = document.createElement('div');
+        div.className = className;
+        div.innerText = text;
+        
+        // Mesajı, yükleniyor yazısının hemen üstüne ekle
+        box.insertBefore(div, loadingInd);
+        box.scrollTop = box.scrollHeight;
+    }
+</script>
+</body>
+</html>
