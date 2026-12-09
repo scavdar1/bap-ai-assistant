@@ -6,7 +6,7 @@ import PyPDF2
 app = Flask(__name__)
 
 # API Yapılandırması
-client = genai.Client(api_key="AIzaSyBCFNWRkKTPO6IfVZF6HUoM9DGeolz_HRU")
+client = genai.Client(api_key=os.environ["GEMINI_API_KEY"])  # set GEMINI_API_KEY as an environment variable
 
 # 1. PDF'den Metni Çıkaran Fonksiyon (Hata payını azaltmak için metin olarak okuyoruz)
 def pdf_to_text(file_path):
